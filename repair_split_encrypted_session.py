@@ -74,9 +74,15 @@ def clean(value, visible, counts):
             require(isinstance(value["encrypted_content"], str), "Unknown reasoning encryption format.")
             require(set(value) <= {"type", "id", "summary", "content", "encrypted_content", "internal_chat_message_metadata_passthrough"}, "Unknown reasoning fields.")
             excerpts = [r.get("text", "") for r in value.get("summary", [])] + list(strings(value.get("content", [])))
-            ui = list(strings(visible.get(value.get("id"), {})))
-            require(all(any(text in existing for existing in ui) for text in excerpts), "Readable reasoning has no preserved UI copy.")
-            counts["readable_summaries_preserved_in_ui"] += int(bool(excerpts))
+            counts["removed_encrypted_reasoning_fields"] += 1
+            if excerpts:
+                result = {}
+                for key, child in value.items():
+                    if key != "encrypted_content":
+                        sanitized = clean(child, visible, counts)
+                        if sanitized is not common.DROP:
+                            result[key] = sanitized
+                return result
             counts["removed_reasoning_objects"] += 1
             return common.DROP
         if value.get("type") == "encrypted_content" and value.get("encrypted_content"):

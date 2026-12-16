@@ -182,25 +182,20 @@ def strip_opaque(value, counts, visible=None):
     """Visit JSON objects only; strings containing example code remain untouched."""
     if isinstance(value, dict):
         if value.get("type") == "reasoning" and value.get("encrypted_content"):
-            if value.get("summary") or value.get("content"):
-                def texts(node):
-                    if isinstance(node, str):
-                        yield node
-                    elif isinstance(node, dict):
-                        for child in node.values():
-                            yield from texts(child)
-                    elif isinstance(node, list):
-                        for child in node:
-                            yield from texts(child)
-                excerpts = [item.get("text", "") for item in value.get("summary", [])] + list(texts(value.get("content", [])))
-                preserved = list(texts((visible or {}).get(value.get("id"), {})))
-                require(all(any(excerpt in text for text in preserved) for excerpt in excerpts),
-                        "Encrypted reasoning has readable content without a preserved UI copy.")
-                counts["readable_summaries_preserved_in_ui"] += 1
             allowed = {"type", "id", "summary", "content", "encrypted_content",
                        "internal_chat_message_metadata_passthrough"}
             require(set(value) <= allowed, "Unknown encrypted reasoning fields; inspect before repair.")
             require(isinstance(value["encrypted_content"], str), "Unknown encrypted reasoning format.")
+            counts["removed_encrypted_reasoning_fields"] += 1
+            if value.get("summary") or value.get("content"):
+                result = {}
+                for key, item in value.items():
+                    if key == "encrypted_content":
+                        continue
+                    cleaned = strip_opaque(item, counts, visible)
+                    if cleaned is not DROP:
+                        result[key] = cleaned
+                return result
             counts["removed_opaque_reasoning_objects"] += 1
             return DROP
         if value.get("type") == "encrypted_content" and value.get("encrypted_content"):

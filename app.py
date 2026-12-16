@@ -25,7 +25,7 @@ from session_gateway import SessionGateway, upstream_url
 from automatic_gateway import AutomaticGateway
 
 APP_ID = "codex-session-repair"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 ASSETS = Path(__file__).resolve().parent / "web"
 LOG = logging.getLogger(APP_ID)
 

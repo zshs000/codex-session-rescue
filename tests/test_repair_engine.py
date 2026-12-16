@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 import repair_encrypted_session as repair
+import repair_split_encrypted_session as split
 
 
 THREAD = "11111111-1111-4111-8111-111111111111"
@@ -169,11 +170,18 @@ class RepairTests(unittest.TestCase):
         with self.assertRaisesRegex(repair.RepairError, "shared history"):
             repair.make_plan(self.home, THREAD)
 
-    def test_unknown_or_readable_encryption_is_rejected(self):
+    def test_unknown_cipher_is_rejected_and_readable_reasoning_is_retained(self):
         with self.assertRaisesRegex(repair.RepairError, "Unsupported"):
             repair.strip_opaque({"type": "unknown", "encrypted_content": "test"}, repair.Counter())
-        with self.assertRaisesRegex(repair.RepairError, "readable content"):
-            repair.strip_opaque({"type": "reasoning", "summary": [{"text": "Keep this"}], "encrypted_content": "test"}, repair.Counter())
+        summary = {"type": "reasoning", "id": "rs-without-ui-copy",
+                   "summary": [{"text": "Keep this"}], "encrypted_content": "test"}
+        cleaned = repair.strip_opaque(summary, repair.Counter())
+        self.assertEqual(cleaned, {"type": "reasoning", "id": "rs-without-ui-copy",
+                                   "summary": [{"text": "Keep this"}]})
+        split_counts = repair.Counter()
+        split_cleaned = split.clean(summary, {}, split_counts)
+        self.assertEqual(split_cleaned, cleaned)
+        self.assertEqual(split_counts["removed_encrypted_reasoning_fields"], 1)
 
     def test_removed_record_index_reference_is_rejected(self):
         connection = sqlite3.connect(self.home / "thread_history_1.sqlite")
